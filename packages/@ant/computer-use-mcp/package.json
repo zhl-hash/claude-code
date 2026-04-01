@@ -1,0 +1,11 @@
+{
+  "name": "@ant/computer-use-mcp",
+  "version": "0.0.0-stub",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sentinelApps": "./sentinelApps.js",
+    "./types": "./types.js",
+    ".": "./index.js"
+  }
+}

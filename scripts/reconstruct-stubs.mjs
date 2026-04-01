@@ -1,0 +1,375 @@
+import { builtinModules } from 'node:module';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, extname, join, normalize, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(__dirname, '..');
+const srcRoot = resolve(repoRoot, 'src');
+const generatedRoot = resolve(srcRoot, '__generated__');
+
+const privatePackages = new Set([
+  '@ant/claude-for-chrome-mcp',
+  '@ant/computer-use-input',
+  '@ant/computer-use-mcp',
+  '@ant/computer-use-swift',
+  'audio-capture-napi',
+  'audio-capture.node',
+  'color-diff-napi',
+  'image-processor-napi',
+  'modifiers-napi',
+  'url-handler-napi'
+]);
+
+const ignoredLocalTargets = new Set([
+  normalize(resolve(srcRoot, 'global.d.ts'))
+]);
+
+const builtinSet = new Set(
+  builtinModules.flatMap((name) => [name, `node:${name}`])
+);
+
+const sourceFiles = walk(srcRoot).filter((file) =>
+  /\.(ts|tsx|js|jsx|mts|cts)$/.test(file)
+);
+
+function walk(dir) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const results = [];
+
+  for (const entry of entries) {
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walk(fullPath));
+      continue;
+    }
+    results.push(fullPath);
+  }
+
+  return results;
+}
+
+function normalizeSpecPath(spec, fromFile) {
+  const base = spec.startsWith('src/')
+    ? resolve(repoRoot, spec)
+    : resolve(dirname(fromFile), spec);
+
+  return normalize(base);
+}
+
+function candidatesForTarget(target) {
+  const candidates = new Set([target]);
+  const stem = target
+    .replace(/\.d\.ts$/, '')
+    .replace(/\.(js|jsx|ts|tsx|mjs|cjs|md)$/, '');
+
+  for (const ext of ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.md']) {
+    candidates.add(`${stem}${ext}`);
+  }
+
+  candidates.add(`${stem}.d.ts`);
+
+  for (const ext of ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs']) {
+    candidates.add(join(stem, `index${ext}`));
+  }
+
+  return [...candidates];
+}
+
+function targetExists(target) {
+  return candidatesForTarget(target).some((candidate) => existsSync(candidate));
+}
+
+function ensureDir(filePath) {
+  mkdirSync(dirname(filePath), { recursive: true });
+}
+
+function writeIfMissing(filePath, contents) {
+  if (existsSync(filePath)) return false;
+  ensureDir(filePath);
+  writeFileSync(filePath, contents, 'utf8');
+  return true;
+}
+
+function packageParts(spec) {
+  const parts = spec.split('/');
+  const packageName = spec.startsWith('@')
+    ? parts.slice(0, 2).join('/')
+    : parts[0];
+  const subpath = spec.slice(packageName.length).replace(/^\//, '');
+  return { packageName, subpath };
+}
+
+function parseClause(clause) {
+  const exports = {
+    hasDefault: false,
+    named: new Set()
+  };
+
+  if (!clause) return exports;
+
+  let text = clause.trim();
+  if (!text || text === '*') return exports;
+
+  const namedMatch = text.match(/\{([\s\S]*?)\}/);
+  if (namedMatch) {
+    for (const rawPart of namedMatch[1].split(',')) {
+      const part = rawPart.trim().replace(/^type\s+/, '');
+      if (!part) continue;
+      const original = part.split(/\s+as\s+/)[0]?.trim();
+      if (!original) continue;
+      if (original === 'default') {
+        exports.hasDefault = true;
+        continue;
+      }
+      exports.named.add(original);
+    }
+    text = text.replace(namedMatch[0], '').trim();
+  }
+
+  text = text.replace(/^type\s+/, '').trim();
+  if (!text) return exports;
+
+  if (text.includes('* as')) {
+    const defaultPart = text.split(',')[0]?.trim();
+    if (defaultPart && !defaultPart.startsWith('*')) {
+      exports.hasDefault = true;
+    }
+    return exports;
+  }
+
+  const defaultPart = text.split(',')[0]?.trim();
+  if (
+    defaultPart &&
+    defaultPart !== '*' &&
+    !defaultPart.startsWith('{') &&
+    !defaultPart.startsWith('type ')
+  ) {
+    exports.hasDefault = true;
+  }
+
+  return exports;
+}
+
+function parseFile(filePath) {
+  const code = readFileSync(filePath, 'utf8');
+  const records = [];
+
+  const staticRe = /\b(import|export)\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g;
+  const dynamicRe = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
+  const requireRe = /\brequire\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+  for (const match of code.matchAll(staticRe)) {
+    const spec = match[3];
+    records.push({
+      spec,
+      ...parseClause(match[2])
+    });
+  }
+
+  for (const match of code.matchAll(dynamicRe)) {
+    records.push({
+      spec: match[1],
+      hasDefault: true,
+      named: new Set()
+    });
+  }
+
+  for (const match of code.matchAll(requireRe)) {
+    records.push({
+      spec: match[1],
+      hasDefault: true,
+      named: new Set()
+    });
+  }
+
+  return records;
+}
+
+function createLocalStubContents(targetPath, namedExports, hasDefault) {
+  if (targetPath.endsWith('.md')) {
+    return `# Placeholder\n\nThis file was auto-generated by \`scripts/reconstruct-stubs.mjs\` because the leaked source tree references it but it is missing from the repository.\n`;
+  }
+
+  if (targetPath.endsWith('.d.ts')) {
+    const named = [...namedExports]
+      .sort()
+      .map((name) => `export const ${name}: any;`)
+      .join('\n');
+    return `declare const __default: any;\n${hasDefault ? 'export default __default;\n' : ''}${named ? `${named}\n` : ''}`;
+  }
+
+  const helperImport = relative(dirname(targetPath), resolve(generatedRoot, 'stubRuntime.js'))
+    .replace(/\\/g, '/')
+    .replace(/^(?!\.)/, './');
+
+  const named = [...namedExports]
+    .sort()
+    .map(
+      (name) =>
+        `export const ${name} = createStub(${JSON.stringify(`${targetPath}#${name}`)});`
+    )
+    .join('\n');
+
+  return `// @ts-nocheck
+// Auto-generated placeholder. The original module is missing from this leaked source tree.
+import { createStub } from '${helperImport}';
+
+${hasDefault ? `const __default__ = createStub(${JSON.stringify(targetPath)});\nexport default __default__;\n` : ''}${named}${named ? '\n' : ''}`;
+}
+
+function createPackageStubFileContents(label, namedExports, hasDefault) {
+  const named = [...namedExports]
+    .sort()
+    .map(
+      (name) =>
+        `export const ${name} = createStub(${JSON.stringify(`${label}#${name}`)});`
+    )
+    .join('\n');
+
+  return `// @ts-nocheck
+// Auto-generated placeholder package. The real module is not available in the leaked source tree.
+const createStub = (label) =>
+  new Proxy(
+    function stub() {
+      throw new Error(\`[stub] \${label} is not implemented in this reconstructed checkout.\`);
+    },
+    {
+      get(_target, prop) {
+        if (prop === '__esModule') return true;
+        if (prop === 'default') return createStub(label);
+        if (prop === 'then') return undefined;
+        return createStub(\`\${label}.\${String(prop)}\`);
+      },
+      apply() {
+        throw new Error(\`[stub] \${label} is not implemented in this reconstructed checkout.\`);
+      },
+      construct() {
+        throw new Error(\`[stub] \${label} is not implemented in this reconstructed checkout.\`);
+      }
+    }
+  );
+
+${hasDefault ? `const __default__ = createStub(${JSON.stringify(label)});\nexport default __default__;\n` : ''}${named}${named ? '\n' : ''}`;
+}
+
+export async function run() {
+  const localTargets = new Map();
+  const packageTargets = new Map();
+
+  for (const filePath of sourceFiles) {
+    for (const record of parseFile(filePath)) {
+      const { spec } = record;
+
+      if (!spec || builtinSet.has(spec) || spec.startsWith('bun:')) {
+        continue;
+      }
+
+      if (spec.startsWith('.') || spec.startsWith('src/')) {
+        const targetPath = normalizeSpecPath(spec, filePath);
+        if (ignoredLocalTargets.has(targetPath) || targetExists(targetPath)) {
+          continue;
+        }
+
+        const info = localTargets.get(targetPath) ?? {
+          hasDefault: false,
+          named: new Set()
+        };
+        info.hasDefault ||= record.hasDefault;
+        for (const name of record.named) info.named.add(name);
+        localTargets.set(targetPath, info);
+        continue;
+      }
+
+      const { packageName, subpath } = packageParts(spec);
+      if (!privatePackages.has(packageName)) {
+        continue;
+      }
+
+      const packageInfo = packageTargets.get(packageName) ?? new Map();
+      const subpathKey = subpath || '.';
+      const info = packageInfo.get(subpathKey) ?? {
+        hasDefault: false,
+        named: new Set()
+      };
+      info.hasDefault ||= record.hasDefault;
+      for (const name of record.named) info.named.add(name);
+      packageInfo.set(subpathKey, info);
+      packageTargets.set(packageName, packageInfo);
+    }
+  }
+
+  writeIfMissing(
+    resolve(generatedRoot, 'stubRuntime.js'),
+    `// @ts-nocheck
+export function createStub(label) {
+  return new Proxy(
+    function stub() {
+      throw new Error(\`[stub] \${label} is not implemented in this reconstructed checkout.\`);
+    },
+    {
+      get(_target, prop) {
+        if (prop === '__esModule') return true;
+        if (prop === 'default') return createStub(label);
+        if (prop === 'then') return undefined;
+        return createStub(\`\${label}.\${String(prop)}\`);
+      },
+      apply() {
+        throw new Error(\`[stub] \${label} is not implemented in this reconstructed checkout.\`);
+      },
+      construct() {
+        throw new Error(\`[stub] \${label} is not implemented in this reconstructed checkout.\`);
+      }
+    }
+  );
+}
+`
+  );
+
+  let createdLocalFiles = 0;
+  for (const [targetPath, info] of localTargets.entries()) {
+    if (writeIfMissing(targetPath, createLocalStubContents(targetPath, info.named, info.hasDefault))) {
+      createdLocalFiles += 1;
+    }
+  }
+
+  let createdPackageFiles = 0;
+  for (const [packageName, subpaths] of packageTargets.entries()) {
+    const packageDir = resolve(repoRoot, 'packages', ...packageName.split('/'));
+    const exportsMap = {};
+
+    for (const [subpathKey, info] of subpaths.entries()) {
+      const relativeName = subpathKey === '.' ? 'index.js' : `${subpathKey}.js`;
+      const filePath = resolve(packageDir, relativeName);
+      const label = subpathKey === '.' ? packageName : `${packageName}/${subpathKey}`;
+      if (writeIfMissing(filePath, createPackageStubFileContents(label, info.named, info.hasDefault))) {
+        createdPackageFiles += 1;
+      }
+      exportsMap[subpathKey === '.' ? '.' : `./${subpathKey}`] = `./${relativeName}`;
+    }
+
+    const packageJsonPath = resolve(packageDir, 'package.json');
+    writeIfMissing(
+      packageJsonPath,
+      `${JSON.stringify(
+        {
+          name: packageName,
+          version: '0.0.0-stub',
+          private: true,
+          type: 'module',
+          exports: exportsMap
+        },
+        null,
+        2
+      )}\n`
+    );
+  }
+
+  console.log(
+    `Generated ${createdLocalFiles} local placeholder file(s) and ${createdPackageFiles} package placeholder file(s).`
+  );
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await run();
+}

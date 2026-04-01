@@ -1,0 +1,45 @@
+// @ts-nocheck
+// Auto-generated placeholder. The original module is missing from this leaked source tree.
+import { createStub } from '../__generated__/stubRuntime.js';
+
+const __default__ = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js");
+export default __default__;
+export const AssistantMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#AssistantMessage");
+export const AttachmentMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#AttachmentMessage");
+export const CollapsedReadSearchGroup = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#CollapsedReadSearchGroup");
+export const CollapsibleMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#CollapsibleMessage");
+export const CompactMetadata = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#CompactMetadata");
+export const GroupedToolUseMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#GroupedToolUseMessage");
+export const HookResultMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#HookResultMessage");
+export const Message = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#Message");
+export const MessageOrigin = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#MessageOrigin");
+export const NormalizedAssistantMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#NormalizedAssistantMessage");
+export const NormalizedMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#NormalizedMessage");
+export const NormalizedUserMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#NormalizedUserMessage");
+export const PartialCompactDirection = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#PartialCompactDirection");
+export const ProgressMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#ProgressMessage");
+export const RenderableMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#RenderableMessage");
+export const RequestStartEvent = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#RequestStartEvent");
+export const StopHookInfo = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#StopHookInfo");
+export const StreamEvent = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#StreamEvent");
+export const SystemAPIErrorMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemAPIErrorMessage");
+export const SystemAgentsKilledMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemAgentsKilledMessage");
+export const SystemApiMetricsMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemApiMetricsMessage");
+export const SystemAwaySummaryMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemAwaySummaryMessage");
+export const SystemBridgeStatusMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemBridgeStatusMessage");
+export const SystemCompactBoundaryMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemCompactBoundaryMessage");
+export const SystemFileSnapshotMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemFileSnapshotMessage");
+export const SystemInformationalMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemInformationalMessage");
+export const SystemLocalCommandMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemLocalCommandMessage");
+export const SystemMemorySavedMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemMemorySavedMessage");
+export const SystemMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemMessage");
+export const SystemMessageLevel = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemMessageLevel");
+export const SystemMicrocompactBoundaryMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemMicrocompactBoundaryMessage");
+export const SystemPermissionRetryMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemPermissionRetryMessage");
+export const SystemScheduledTaskFireMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemScheduledTaskFireMessage");
+export const SystemStopHookSummaryMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemStopHookSummaryMessage");
+export const SystemThinkingMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemThinkingMessage");
+export const SystemTurnDurationMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#SystemTurnDurationMessage");
+export const TombstoneMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#TombstoneMessage");
+export const ToolUseSummaryMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#ToolUseSummaryMessage");
+export const UserMessage = createStub("/Users/zhl/lern/claude-code-main/src/types/message.js#UserMessage");
