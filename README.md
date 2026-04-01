@@ -67,7 +67,7 @@ bun run build
 export ANTHROPIC_API_KEY=your_api_key
 
 # 方式二：配置文件
-# 编辑 ~/.claude/settings.json
+# 编辑 ~/.claude/settings.json 或 /login
 ```
 
 ---
